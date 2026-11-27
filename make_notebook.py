@@ -73,12 +73,33 @@ print("模型下载完成")
 
 默认按"上半身照片"处理，效果最接近真人出镜。
 如果你传的是**只有脸的大头特写**，把下面 `PREPROCESS` 改成 `"crop"` 再运行。"""),
-    code("""import subprocess, os, glob
+    code("""import subprocess, os, glob, re
+
+# 修复 numpy 2.x 兼容：Colab Python 3.13 装不了 numpy<2，
+# 而 SadTalker 老代码用了 numpy 2 已删除的 np.VisibleDeprecationWarning / np.float 等。
+SRC_ROOT = "/content/SadTalker"
+for fp in glob.glob(SRC_ROOT + "/**/*.py", recursive=True):
+    try:
+        with open(fp, encoding="utf-8") as f:
+            s = f.read()
+    except Exception:
+        continue
+    orig = s
+    s = re.sub(r'np\\.VisibleDeprecationWarning\\b', 'UserWarning', s)
+    s = re.sub(r'np\\.float_\\b', 'np.float64', s)
+    s = re.sub(r'np\\.complex_\\b', 'np.complex128', s)
+    for old, new in [('float','float'), ('int','int'), ('bool','bool'),
+                     ('object','object'), ('complex','complex'), ('str','str'), ('long','int')]:
+        s = re.sub(r'np\\.' + old + r'\\b', new, s)
+    if s != orig:
+        with open(fp, "w", encoding="utf-8") as f:
+            f.write(s)
+
 PREPROCESS = "full"   # 上半身/全身照用 full；只有大脸特写改成 crop
 EXTRA = ["--still"] if PREPROCESS == "full" else []
 os.makedirs('/content/results', exist_ok=True)
 # 用参数列表传参（不用 shell），文件名带空格/括号也不会报错
-cmd = ["python", "/content/SadTalker/inference.py",
+cmd = ["python", SRC_ROOT + "/inference.py",
        "--driven_audio", AUDIO,
        "--source_image", PHOTO,
        "--result_dir", "/content/results",
@@ -86,7 +107,7 @@ cmd = ["python", "/content/SadTalker/inference.py",
        *EXTRA,
        "--enhancer", "gfpgan"]
 print("运行:", " ".join(cmd))
-r = subprocess.run(cmd, cwd="/content/SadTalker", capture_output=True, text=True)
+r = subprocess.run(cmd, cwd=SRC_ROOT, capture_output=True, text=True)
 print(r.stdout[-1500:])
 if r.returncode != 0:
     print("出错信息：", r.stderr[-2500:])
