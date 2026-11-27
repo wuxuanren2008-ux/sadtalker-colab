@@ -75,13 +75,18 @@ print("模型下载完成")
 如果你传的是**只有脸的大头特写**，把下面 `PREPROCESS` 改成 `"crop"` 再运行。"""),
     code("""import subprocess, os, glob
 PREPROCESS = "full"   # 上半身/全身照用 full；只有大脸特写改成 crop
-EXTRA = "--still" if PREPROCESS == "full" else ""
+EXTRA = ["--still"] if PREPROCESS == "full" else []
 os.makedirs('/content/results', exist_ok=True)
-cmd = ("python inference.py "
-       f"--driven_audio {AUDIO} --source_image {PHOTO} "
-       f"--result_dir /content/results --preprocess {PREPROCESS} {EXTRA} --enhancer gfpgan")
-print("运行:", cmd)
-r = subprocess.run(cmd, shell=True, capture_output=True, text=True)
+# 用参数列表传参（不用 shell），文件名带空格/括号也不会报错
+cmd = ["python", "/content/SadTalker/inference.py",
+       "--driven_audio", AUDIO,
+       "--source_image", PHOTO,
+       "--result_dir", "/content/results",
+       "--preprocess", PREPROCESS,
+       *EXTRA,
+       "--enhancer", "gfpgan"]
+print("运行:", " ".join(cmd))
+r = subprocess.run(cmd, cwd="/content/SadTalker", capture_output=True, text=True)
 print(r.stdout[-1500:])
 if r.returncode != 0:
     print("出错信息：", r.stderr[-2500:])
