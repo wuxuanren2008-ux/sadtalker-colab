@@ -58,8 +58,9 @@ print("音频已标准化为 wav:", AUDIO)
     md("## 2. 安装环境与下载模型（约 5–10 分钟）"),
     code("""!git clone -q https://github.com/OpenTalker/SadTalker.git /content/SadTalker
 %cd /content/SadTalker
-# 用 Colab 自带的新 torch；numpy 限 <2 避免旧代码 np.float 报错
-!pip install -q "numpy<2" "scipy<1.13" "scikit-image<0.22" face_alignment imageio imageio-ffmpeg librosa numba resampy pydub kornia yacs pyyaml joblib basicsr facexlib gfpgan safetensors av gradio
+# 不锁死版本：Colab Python 3.13 装不上 numpy<2 等老版本，锁了会导致整条 pip 失败、依赖全缺。
+# 兼容问题在生成那格用源码补丁统一处理。
+!pip install -q face_alignment imageio imageio-ffmpeg librosa numba resampy pydub kornia yacs pyyaml joblib scikit-image basicsr facexlib gfpgan safetensors av gradio
 !apt-get -qq install ffmpeg
 import torch
 print("安装完成 | CUDA 可用:", torch.cuda.is_available())
@@ -73,7 +74,16 @@ print("模型下载完成")
 
 默认按"上半身照片"处理，效果最接近真人出镜。
 如果你传的是**只有脸的大头特写**，把下面 `PREPROCESS` 改成 `"crop"` 再运行。"""),
-    code("""import subprocess, os, glob, re
+    code("""import subprocess, os, glob, re, sys
+
+# 兜底补装 kornia 等依赖（旧版笔记本若装依赖失败会缺这些）
+try:
+    import kornia
+except ImportError:
+    print("补装 kornia 等依赖中…")
+    subprocess.run([sys.executable, "-m", "pip", "install", "-q",
+                    "kornia", "face_alignment", "basicsr", "facexlib",
+                    "gfpgan", "safetensors", "av", "imageio-ffmpeg"], check=False)
 
 # 修复 numpy 2.x 兼容：Colab Python 3.13 装不了 numpy<2，
 # 而 SadTalker 老代码用了 numpy 2 已删除的 np.VisibleDeprecationWarning / np.float 等。
